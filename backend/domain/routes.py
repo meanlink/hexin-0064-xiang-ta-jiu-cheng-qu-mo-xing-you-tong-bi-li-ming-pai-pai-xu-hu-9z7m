@@ -1,9 +1,9 @@
-from fastapi import APIRouter,Depends
+from fastapi import APIRouter,Depends,Query
 
 from core.access import allow
 from core.db import transaction
-from domain import checkout,collection,records,rubbings,searches
-from domain.contracts import Checkout,Code,Proof
+from domain import checkout,collection,interchange,records,rubbings,searches
+from domain.contracts import Checkout,Code,Interchange,Proof
 
 router=APIRouter()
 
@@ -42,3 +42,21 @@ def loan(key:int,_=Depends(allow())):
 def check(key:int,body:Proof,user=Depends(allow("admin"))):
     with transaction() as conn:
         return rubbings.archive(conn,key,body,user["id"])
+
+
+@router.post("/plate-interchanges",status_code=201)
+def swap(body:Interchange,user=Depends(allow("admin"))):
+    with transaction() as conn:
+        return interchange.decide(conn,body,user["id"])
+
+
+@router.get("/plate-interchanges")
+def swaps(limit:int=Query(25,ge=1,le=100),_=Depends(allow("admin","operator"))):
+    with transaction() as conn:
+        return interchange.list_recent(conn,limit)
+
+
+@router.get("/plate-interchanges/{key}")
+def swap_detail(key:int,_=Depends(allow("admin","operator"))):
+    with transaction() as conn:
+        return interchange.get(conn,key)

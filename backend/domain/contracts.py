@@ -14,3 +14,8 @@ class Proof(BaseModel):
     notch_read:Code
     legibility:Annotated[float,Field(ge=0,le=1,allow_inf_nan=False)]
     mirrored:bool
+
+
+class Interchange(BaseModel):
+    loan_a:Annotated[int,Field(gt=0)]
+    loan_b:Annotated[int,Field(gt=0)]

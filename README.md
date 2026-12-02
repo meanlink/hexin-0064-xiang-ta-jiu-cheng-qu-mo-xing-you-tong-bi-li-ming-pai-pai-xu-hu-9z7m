@@ -18,4 +18,11 @@ docker compose exec -T backend python -m scripts.seed_demo
 5. 10:10 通过 `/plate-loans/{id}/rubbings` 登记管理员读出的刻槽、清晰度与正反。反向拓片留档但借用仍生效。
 6. 同一牌的清晰正向拓片通过，原牌回库，下一组可以使用。
 
+两组布展拿串铭牌时的整对互换（仅管理员）：
+
+1. 两笔借用各自登记一张**清晰正向交叉拓片**：实物刻槽读出对方原领牌的馆藏刻槽（`notch_read` 与对方 `archive_notch` 相同）。交叉拓片 `accepted=false`、只留档，借用仍保持 `out`。
+2. `POST /plate-interchanges`，请求体 `{"loan_a":..,"loan_b":..}`。系统在单事务内：核验登记人为独立馆员（非任一借阅人）、两笔借用均 `out` 且未换过；用**同一次**逻辑回归拟合给四个组合统一打分，硬约束（实际孔距、孔形）先过，且双方实拿牌得分都**严格高于**原牌才受理。
+3. 受理后两笔借用在同一事务内整对互换 `plate_code`/`checkout_notch` 并保持 `out`；回库与换借并发提交时按行锁先入账者胜，任一原借用已回库或已换则停换（409）。拒绝留痕但不改写借用，可凭原拓片与史料重试，且不会产生第二笔受理互换。
+4. 换借后按**实拿牌**当前刻槽走原 `/rubbings` 流程验收回库；`GET /plate-interchanges/{id}` 可查原牌、现牌与四个判分，`GET /plate-interchanges` 列出核算记录。
+
 史料比较使用同一对照标准下的年代差、孔距差、是否同孔形和是否本地。逻辑回归对比较特征及符号反例拟合相对排序，固定求解。实际孔距和孔形先做硬约束。SQL、模型和状态见 `backend/migrations`、`backend/domain`。五服务为 Nginx、FastAPI、worker、PostgreSQL、Redis。本地安装依赖后可用 `uvicorn main:app` 和 `python -m core.queue_worker`，配置见 `.env.example`。MIT License。
